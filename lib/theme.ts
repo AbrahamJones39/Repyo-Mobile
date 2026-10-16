@@ -4,6 +4,7 @@ export const colors = {
   roseSoft: "#fff1f2",
   roseBorder: "#fecdd3",
   slate900: "#0f172a",
+  slate800: "#1e293b",
   slate700: "#334155",
   slate600: "#475569",
   slate500: "#64748b",

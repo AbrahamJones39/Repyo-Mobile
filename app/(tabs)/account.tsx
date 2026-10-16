@@ -1,10 +1,26 @@
 import { BrandMark, ErrorBanner, PrimaryButton } from "@/components/ui";
 import { useAuth } from "@/context/auth";
-import { api, DEFAULT_API_URL, getApiUrl, setApiUrl } from "@/lib/api";
+import {
+  api,
+  DEFAULT_API_URL,
+  getApiUrl,
+  PRIVACY_POLICY_URL,
+  setApiUrl,
+  SUPPORT_EMAIL,
+} from "@/lib/api";
 import { colors, repStatusLabels } from "@/lib/theme";
 import type { AccountProfile } from "@/lib/types";
 import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 export default function AccountScreen() {
   const { user, logout } = useAuth();
@@ -28,6 +44,33 @@ export default function AccountScreen() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load profile");
     }
+  }
+
+  function confirmDeleteAccount() {
+    const email = profile?.email ?? user?.email ?? "";
+    Alert.alert(
+      "Delete account",
+      "Your account belongs to your company. We'll email GoRepYo support to delete your account and personal data, and you'll be signed out.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Request deletion",
+          style: "destructive",
+          onPress: async () => {
+            const subject = encodeURIComponent("Account deletion request");
+            const body = encodeURIComponent(`Please delete my GoRepYo account: ${email}`);
+            await Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`).catch(
+              () =>
+                Alert.alert(
+                  "Delete account",
+                  `Email ${SUPPORT_EMAIL} from ${email || "your account email"} to delete your account.`
+                )
+            );
+            await logout();
+          },
+        },
+      ]
+    );
   }
 
   return (
@@ -102,29 +145,40 @@ export default function AccountScreen() {
         }}
       />
 
-      <Text style={[styles.label, { marginTop: 20 }]}>API server</Text>
-      <TextInput
-        value={serverUrl}
-        onChangeText={setServerUrl}
-        autoCapitalize="none"
-        autoCorrect={false}
-        style={styles.input}
-      />
-      <PrimaryButton
-        title="Save server"
-        variant="outline"
-        onPress={async () => {
-          setError("");
-          try {
-            await setApiUrl(serverUrl);
-            setMessage("Server saved. Sign in again if you changed it.");
-          } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not save server");
-          }
-        }}
-      />
+      {__DEV__ ? (
+        <>
+          <Text style={[styles.label, { marginTop: 20 }]}>API server</Text>
+          <TextInput
+            value={serverUrl}
+            onChangeText={setServerUrl}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={styles.input}
+          />
+          <PrimaryButton
+            title="Save server"
+            variant="outline"
+            onPress={async () => {
+              setError("");
+              try {
+                await setApiUrl(serverUrl);
+                setMessage("Server saved. Sign in again if you changed it.");
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not save server");
+              }
+            }}
+          />
+        </>
+      ) : null}
 
       <PrimaryButton title="Sign out" onPress={logout} style={{ marginTop: 20 }} />
+
+      <Pressable onPress={() => Linking.openURL(PRIVACY_POLICY_URL)} style={styles.link}>
+        <Text style={styles.linkText}>Privacy Policy</Text>
+      </Pressable>
+      <Pressable onPress={confirmDeleteAccount} style={styles.link}>
+        <Text style={[styles.linkText, { color: colors.rose }]}>Delete account</Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -160,4 +214,6 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   okText: { color: colors.emerald700, fontWeight: "600" },
+  link: { marginTop: 16, alignSelf: "center" },
+  linkText: { color: colors.slate500, fontWeight: "600" },
 });

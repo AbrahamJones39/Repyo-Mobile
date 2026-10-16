@@ -10,8 +10,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.gorepyo.rep",
+      "config": { "usesNonExemptEncryption": false },
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "GoRepYo uses your location to share an ETA when you mark yourself en route."
+        "NSLocationWhenInUseUsageDescription": "GoRepYo uses your location to share an ETA when you mark yourself en route.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {

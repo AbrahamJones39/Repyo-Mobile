@@ -16,6 +16,13 @@
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "ascAppId": "6816257155",
+        "ascApiKeyPath": "/Users/abrahamjones/.appstoreconnect/private_keys/AuthKey_2BDLH99SNT.p8",
+        "ascApiKeyIssuerId": "b294f2d8-d57f-41bd-bce9-63e17e291666",
+        "ascApiKeyId": "2BDLH99SNT"
+      }
+    }
   }
 }

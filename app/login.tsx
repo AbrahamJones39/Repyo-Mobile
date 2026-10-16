@@ -4,12 +4,14 @@ import {
   DEFAULT_API_URL,
   getApiUrl,
   isLocalDevApiUrl,
+  PRIVACY_POLICY_URL,
   suggestedLocalApiUrl,
 } from "@/lib/api";
 import { colors } from "@/lib/theme";
 import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -93,14 +95,17 @@ export default function LoginScreen() {
           style={{ marginTop: 18 }}
         />
 
-        <Text style={styles.serverLine}>Server: {serverUrl || DEFAULT_API_URL}</Text>
-
-        <Pressable onPress={() => setShowServer((v) => !v)} style={styles.serverToggle}>
-          <Text style={styles.serverToggleText}>
-            {showServer ? "Hide server" : "Advanced: change server"}
-          </Text>
-        </Pressable>
-        {showServer ? (
+        {__DEV__ ? (
+          <>
+            <Text style={styles.serverLine}>Server: {serverUrl || DEFAULT_API_URL}</Text>
+            <Pressable onPress={() => setShowServer((v) => !v)} style={styles.serverToggle}>
+              <Text style={styles.serverToggleText}>
+                {showServer ? "Hide server" : "Advanced: change server"}
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
+        {__DEV__ && showServer ? (
           <>
             <Text style={styles.label}>API server</Text>
             <TextInput
@@ -126,8 +131,11 @@ export default function LoginScreen() {
         ) : null}
 
         <Text style={styles.hint}>
-          Device reps only. This app talks to https://gorepyo.com unless you change the server.
+          For device representatives. Your account is created by your company administrator.
         </Text>
+        <Pressable onPress={() => Linking.openURL(PRIVACY_POLICY_URL)} style={styles.serverToggle}>
+          <Text style={styles.serverToggleText}>Privacy Policy</Text>
+        </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
   );

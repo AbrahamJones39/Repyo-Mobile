@@ -4,6 +4,8 @@ import * as SecureStore from "expo-secure-store";
 const TOKEN_KEY = "repyo.token";
 const API_KEY = "repyo.apiUrl";
 const PRODUCTION_URL = "https://gorepyo.com";
+export const PRIVACY_POLICY_URL = `${PRODUCTION_URL}/legal/privacy-policy`;
+export const SUPPORT_EMAIL = "info@gorepyo.com";
 
 export class ApiError extends Error {
   constructor(
@@ -99,6 +101,8 @@ function absoluteApiUrl(baseUrl: string, path: string) {
 }
 
 export async function getApiUrl() {
+  // Release builds always use the production server; overrides are dev-only.
+  if (!__DEV__) return getDefaultApiUrl();
   const stored = await SecureStore.getItemAsync(API_KEY);
   if (!stored || isLocalDevApiUrl(stored)) {
     if (stored) await SecureStore.deleteItemAsync(API_KEY);
