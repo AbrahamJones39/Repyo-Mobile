@@ -2,9 +2,9 @@ import { ErrorBanner, PrimaryButton, StatusBadge, UrgencyBadge } from "@/compone
 import { useAuth } from "@/context/auth";
 import { api } from "@/lib/api";
 import { formatWhen } from "@/lib/format";
+import { getCoords } from "@/lib/location";
 import { colors } from "@/lib/theme";
 import type { ForwardTarget, RequestData, RequestReply } from "@/lib/types";
-import * as Location from "expo-location";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -47,17 +47,6 @@ export default function RequestDetailScreen() {
     load();
   }, [load]);
 
-  async function coords() {
-    try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== "granted") return {};
-      const pos = await Location.getCurrentPositionAsync({});
-      return { lat: pos.coords.latitude, lng: pos.coords.longitude };
-    } catch {
-      return {};
-    }
-  }
-
   async function act(body: Record<string, unknown>) {
     if (!id) return;
     setActing(true);
@@ -73,6 +62,13 @@ export default function RequestDetailScreen() {
     } finally {
       setActing(false);
     }
+  }
+
+  async function actWithLocation(status: "EN_ROUTE" | "ARRIVED") {
+    setActing(true);
+    // A slightly old position is fine for an ETA, but not for an arrival.
+    const coords = await getCoords({ allowLastKnown: status === "EN_ROUTE" });
+    await act({ status, ...coords });
   }
 
   if (loading) {
@@ -214,14 +210,14 @@ export default function RequestDetailScreen() {
         {assignedToMe && request.status === "ACCEPTED" && request.acknowledgedAt ? (
           <PrimaryButton
             title="Mark en route"
-            onPress={async () => act({ status: "EN_ROUTE", ...(await coords()) })}
+            onPress={() => actWithLocation("EN_ROUTE")}
             loading={acting}
           />
         ) : null}
         {assignedToMe && request.status === "EN_ROUTE" ? (
           <PrimaryButton
             title="Mark arrived"
-            onPress={async () => act({ status: "ARRIVED", ...(await coords()) })}
+            onPress={() => actWithLocation("ARRIVED")}
             loading={acting}
           />
         ) : null}
