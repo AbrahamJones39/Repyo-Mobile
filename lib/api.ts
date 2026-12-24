@@ -1,7 +1,9 @@
+import type { SessionUser } from "@/lib/types";
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 
 const TOKEN_KEY = "repyo.token";
+const USER_KEY = "repyo.user";
 const API_KEY = "repyo.apiUrl";
 const PRODUCTION_URL = "https://gorepyo.com";
 export const PRIVACY_POLICY_URL = `${PRODUCTION_URL}/legal/privacy-policy`;
@@ -129,6 +131,24 @@ export async function setToken(token: string | null) {
     await SecureStore.setItemAsync(TOKEN_KEY, token);
   } else {
     await SecureStore.deleteItemAsync(TOKEN_KEY);
+  }
+}
+
+/** Last signed-in user, so the app can open without a connection. */
+export async function getCachedUser(): Promise<SessionUser | null> {
+  try {
+    const raw = await SecureStore.getItemAsync(USER_KEY);
+    return raw ? (JSON.parse(raw) as SessionUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setCachedUser(user: SessionUser | null) {
+  if (user) {
+    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+  } else {
+    await SecureStore.deleteItemAsync(USER_KEY);
   }
 }
 

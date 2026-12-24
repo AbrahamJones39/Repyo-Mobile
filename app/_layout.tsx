@@ -1,24 +1,28 @@
+import { PushObserver } from "@/components/PushObserver";
+import { EmptyState, PrimaryButton } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/context/auth";
 import { colors } from "@/lib/theme";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Platform, View } from "react-native";
 
 function Gate({ children }: { children: React.ReactNode }) {
-  const { user, ready } = useAuth();
+  const { user, ready, unreachable, refresh, logout } = useAuth();
+  const [retrying, setRetrying] = useState(false);
+  const needsConnection = !user && unreachable;
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || needsConnection) return;
     const inAuth = segments[0] === "login";
     if (!user && !inAuth) {
       router.replace("/login");
     } else if (user && inAuth) {
       router.replace("/(tabs)");
     }
-  }, [ready, user, segments, router]);
+  }, [ready, needsConnection, user, segments, router]);
 
   if (!ready) {
     return (
@@ -28,7 +32,34 @@ function Gate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <>{children}</>;
+  // Signed in, but with no saved profile yet (first launch after updating).
+  if (needsConnection) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 12, backgroundColor: colors.white }}>
+        <EmptyState
+          title="Can't reach GoRepYo"
+          subtitle="You're still signed in. Check your connection and try again."
+        />
+        <PrimaryButton
+          title="Try again"
+          loading={retrying}
+          onPress={async () => {
+            setRetrying(true);
+            await refresh().catch(() => {});
+            setRetrying(false);
+          }}
+        />
+        <PrimaryButton title="Sign out" variant="ghost" onPress={logout} />
+      </View>
+    );
+  }
+
+  return (
+    <>
+      {children}
+      {Platform.OS !== "web" ? <PushObserver /> : null}
+    </>
+  );
 }
 
 export default function RootLayout() {
