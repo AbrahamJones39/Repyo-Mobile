@@ -2,7 +2,10 @@
   "expo": {
     "name": "GoRepYo Rep",
     "slug": "gorepyo-rep",
-    "version": "1.0.0",
+    "version": "1.0.1",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "gorepyo",
@@ -64,6 +67,9 @@
       "eas": {
         "projectId": "5a197ca9-5ee0-43e1-bff4-ae196d9bff52"
       }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/5a197ca9-5ee0-43e1-bff4-ae196d9bff52"
     }
   }
 }
