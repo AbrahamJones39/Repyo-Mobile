@@ -72,7 +72,9 @@ export default function RootLayout() {
             headerShadowVisible: false,
             headerTintColor: colors.rose,
             headerTitleStyle: { color: colors.slate900, fontWeight: "700" },
-            contentStyle: { backgroundColor: colors.slate50 },
+            headerStyle: { backgroundColor: colors.page },
+            headerBackButtonDisplayMode: "minimal",
+            contentStyle: { backgroundColor: colors.page },
           }}
         >
           <Stack.Screen name="login" options={{ headerShown: false }} />

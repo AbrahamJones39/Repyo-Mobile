@@ -1,8 +1,9 @@
-import { EmptyState, ErrorBanner, NotLoaded, StatusBadge, UrgencyBadge } from "@/components/ui";
+import { RequestRow } from "@/components/RequestRow";
+import { Card, EmptyState, ErrorBanner, layout, NotLoaded, SectionTitle } from "@/components/ui";
 import { useAuth } from "@/context/auth";
 import { api } from "@/lib/api";
 import { formatWhen } from "@/lib/format";
-import { colors, repStatusLabels } from "@/lib/theme";
+import { colors, repStatusLabels, repStatusTones } from "@/lib/theme";
 import type { NotificationItem, RequestData, TeamMetrics } from "@/lib/types";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -13,15 +14,18 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const STATUSES = ["AVAILABLE", "BUSY", "OFF_DUTY", "VACATION"] as const;
 
 export default function DashboardScreen() {
   const { user } = useAuth();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [requests, setRequests] = useState<RequestData[]>([]);
   const [status, setStatus] = useState("OFF_DUTY");
   const [onCall, setOnCall] = useState(false);
@@ -94,142 +98,169 @@ export default function DashboardScreen() {
       (r) =>
         r.status === "REQUESTING" && !r.acknowledgedAt && new Date(r.scheduledAt) > new Date()
     )
-    .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
-  const adminQueue = requests.filter(
-    (r) => r.status === "REQUESTING" && r.assignedRep?.id !== user?.id
-  );
-  const urgent = [...adminQueue, ...mine].filter((r) => r.urgency === "ASAP");
+    .sort(bySoonest);
+  // A single waiting request is already the banner, so don't list it twice.
+  const toAnswer = mine
+    .filter((r) => r.status === "REQUESTING" && !(waiting.length === 1 && r.id === waiting[0].id))
+    .sort(byUrgency);
+  const inProgress = mine.filter((r) => r.status !== "REQUESTING").sort(byUrgency);
+  const toAssign = requests
+    .filter((r) => r.status === "REQUESTING" && r.assignedRep?.id !== user?.id)
+    .sort(byUrgency);
+  const nothingToDo = mine.length === 0 && toAssign.length === 0;
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={async () => {
-            setRefreshing(true);
-            await load();
-            setRefreshing(false);
-          }}
-        />
-      }
-    >
-      <View style={styles.topRow}>
-        <View>
-          <Text style={styles.hello}>Hi {user?.name?.split(" ")[0] ?? "there"}</Text>
-          {loaded ? (
-            <Text style={styles.meta}>
-              {mine.length} active · {urgent.length} urgent
-            </Text>
-          ) : null}
+    // The padding is outside the scroll area so content never slides under the clock.
+    <View style={[layout.screen, { paddingTop: insets.top }]}>
+      <ScrollView
+        contentContainerStyle={layout.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={async () => {
+              setRefreshing(true);
+              await load();
+              setRefreshing(false);
+            }}
+          />
+        }
+      >
+        <View style={styles.topRow}>
+          <Text style={styles.hello} accessibilityRole="header">
+            Hi {user?.name?.split(" ")[0] ?? "there"}
+          </Text>
+          <Bell unread={Math.max(unread, waiting.length)} onPress={() => router.push("/notifications")} />
         </View>
-        <Bell unread={Math.max(unread, waiting.length)} onPress={() => router.push("/notifications")} />
-      </View>
 
-      {loaded ? (
-        <>
-          <ErrorBanner message={error} />
+        {loaded ? (
+          <>
+            <ErrorBanner message={error} />
 
-          {waiting.length > 0 ? (
-            <Pressable
-              style={styles.waiting}
-              accessibilityRole="button"
-              onPress={() => router.push(`/request/${waiting[0].id}`)}
-            >
-              <Ionicons name="alert-circle" size={28} color={colors.white} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.waitingTitle}>
-                  {waiting.length === 1
-                    ? "New request waiting for you"
-                    : `${waiting.length} new requests waiting for you`}
-                </Text>
-                <Text style={styles.waitingText} numberOfLines={1}>
-                  {waiting[0].facilityName} · {formatWhen(waiting[0].scheduledAt)}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.white} />
-            </Pressable>
-          ) : null}
-
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Your status</Text>
-            <View style={styles.chipRow}>
-              {STATUSES.map((s) => (
-                <Pressable
-                  key={s}
-                  onPress={() => updateStatus(s)}
-                  style={[styles.chip, status === s && styles.chipOn]}
-                >
-                  <Text style={[styles.chipText, status === s && styles.chipTextOn]}>
-                    {repStatusLabels[s]}
+            {waiting.length > 0 ? (
+              <Pressable
+                style={styles.waiting}
+                accessibilityRole="button"
+                onPress={() => router.push(`/request/${waiting[0].id}`)}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.waitingTitle}>
+                    {waiting.length === 1
+                      ? "New request waiting for you"
+                      : `${waiting.length} new requests waiting for you`}
                   </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Pressable
-              onPress={toggleOnCall}
-              style={[styles.onCall, onCall && styles.onCallActive]}
-            >
-              <Text style={[styles.onCallText, onCall && styles.onCallTextActive]}>
-                {onCall ? "On call — active" : "Off call"}
-              </Text>
-            </Pressable>
-          </View>
+                  <Text style={styles.waitingText}>{waiting[0].facilityName}</Text>
+                  <Text style={styles.waitingText}>
+                    {[
+                      waiting[0].urgency === "ASAP" ? "ASAP" : null,
+                      waiting[0].procedureType,
+                      formatWhen(waiting[0].scheduledAt),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={22} color={colors.white} />
+              </Pressable>
+            ) : null}
 
-          {metrics && metrics.reportCount > 0 && metrics.totals ? (
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>People you oversee</Text>
-              <Text style={styles.metricsNote}>
-                Operational metrics for your reporting line. Patient information is not included.
-              </Text>
-              <View style={styles.metricsRow}>
-                {[
-                  ["Reps", metrics.reportCount],
-                  ["Available", metrics.totals.available],
-                  ["Active", metrics.totals.active],
-                  ["Done", metrics.totals.completed],
-                  ["Escalated", metrics.totals.escalated],
-                ].map(([label, value]) => (
-                  <View key={String(label)} style={styles.metric}>
-                    <Text style={styles.metricLabel}>{label}</Text>
-                    <Text style={styles.metricValue}>{value}</Text>
-                  </View>
-                ))}
+            <Card padded>
+              <View style={styles.segments}>
+                {STATUSES.map((s) => {
+                  const on = status === s;
+                  return (
+                    <Pressable
+                      key={s}
+                      onPress={() => updateStatus(s)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                      style={[styles.segment, on && { backgroundColor: repStatusTones[s].bg }]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        style={[styles.segmentText, on && { color: repStatusTones[s].text }]}
+                      >
+                        {repStatusLabels[s]}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
-              {metrics.reports?.length ? (
-                <Text style={styles.metricsNote}>{metrics.reports.join(", ")}</Text>
-              ) : null}
-            </View>
-          ) : null}
+              <View style={styles.onCall}>
+                <Text style={styles.onCallText}>On call</Text>
+                <Switch
+                  value={onCall}
+                  onValueChange={toggleOnCall}
+                  accessibilityLabel="On call"
+                  trackColor={{ true: colors.emerald700, false: colors.slate200 }}
+                />
+              </View>
+            </Card>
 
-          {urgent.length > 0 ? (
-            <Section title="ASAP" items={urgent} />
-          ) : null}
+            <RequestList title="Needs your answer" items={toAnswer} />
+            <RequestList title="In progress" items={inProgress} />
+            <RequestList title="Waiting for a rep" items={toAssign} />
 
-          {adminQueue.length > 0 ? (
-            <Section title="Admin queue (forwarded)" items={adminQueue} />
-          ) : null}
+            {nothingToDo ? (
+              <View style={{ marginTop: 16 }}>
+                <EmptyState
+                  title="You're all caught up"
+                  subtitle={
+                    status === "AVAILABLE"
+                      ? "New requests will show up here."
+                      : "Set yourself to Available to get new requests."
+                  }
+                />
+              </View>
+            ) : null}
 
-          <Text style={styles.section}>Your assignments</Text>
-          {mine.length === 0 ? (
-            <EmptyState
-              title="No pending requests"
-              subtitle="Go available so new cases can route to you."
-            />
-          ) : (
-            mine.map((request) => <RequestRow key={request.id} request={request} />)
-          )}
-          {mine.length === 0 && status !== "AVAILABLE" ? (
-            <Pressable onPress={() => updateStatus("AVAILABLE")} style={styles.goAvailable}>
-              <Text style={styles.goAvailableText}>Go available</Text>
-            </Pressable>
-          ) : null}
-        </>
-      ) : (
-        <NotLoaded failed={Boolean(error)} onRetry={load} />
-      )}
-    </ScrollView>
+            {metrics && metrics.reportCount > 0 && metrics.totals ? (
+              <>
+                <SectionTitle title="Your team" note={metrics.reports?.join(", ")} />
+                <Card padded style={styles.metrics}>
+                  {[
+                    ["Reps", metrics.reportCount],
+                    ["Available", metrics.totals.available],
+                    ["Active", metrics.totals.active],
+                    ["Done", metrics.totals.completed],
+                    ["Escalated", metrics.totals.escalated],
+                  ].map(([label, value]) => (
+                    <View key={String(label)} style={styles.metric}>
+                      <Text style={styles.metricValue}>{value}</Text>
+                      <Text style={styles.metricLabel}>{label}</Text>
+                    </View>
+                  ))}
+                </Card>
+              </>
+            ) : null}
+          </>
+        ) : (
+          <NotLoaded failed={Boolean(error)} onRetry={load} />
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function bySoonest(a: RequestData, b: RequestData) {
+  return a.scheduledAt.localeCompare(b.scheduledAt);
+}
+
+function byUrgency(a: RequestData, b: RequestData) {
+  return Number(b.urgency === "ASAP") - Number(a.urgency === "ASAP") || bySoonest(a, b);
+}
+
+function RequestList({ title, items }: { title: string; items: RequestData[] }) {
+  if (items.length === 0) return null;
+  return (
+    <>
+      <SectionTitle title={title} />
+      <Card>
+        {items.map((request, index) => (
+          <RequestRow key={request.id} request={request} first={index === 0} />
+        ))}
+      </Card>
+    </>
   );
 }
 
@@ -274,68 +305,24 @@ function Bell({ unread, onPress }: { unread: number; onPress: () => void }) {
   );
 }
 
-function Section({ title, items }: { title: string; items: RequestData[] }) {
-  return (
-    <View style={{ marginBottom: 8 }}>
-      <Text style={styles.section}>{title}</Text>
-      {items.map((request) => (
-        <RequestRow key={request.id} request={request} />
-      ))}
-    </View>
-  );
-}
-
-function RequestRow({ request }: { request: RequestData }) {
-  const router = useRouter();
-  return (
-    <Pressable
-      style={styles.request}
-      onPress={() => router.push(`/request/${request.id}`)}
-    >
-      <View style={styles.requestTop}>
-        <Text style={styles.facility} numberOfLines={1}>
-          {request.facilityName}
-        </Text>
-        <StatusBadge status={request.status} />
-      </View>
-      <Text style={styles.procedure}>{request.procedureType}</Text>
-      <View style={styles.requestMeta}>
-        <UrgencyBadge urgency={request.urgency} />
-        <Text style={styles.when}>{formatWhen(request.scheduledAt)}</Text>
-        {request.alertActive ? <Text style={styles.newBadge}>New</Text> : null}
-      </View>
-      {request.status === "EN_ROUTE" && request.etaMinutes != null ? (
-        <Text style={styles.eta}>ETA {request.etaMinutes} min</Text>
-      ) : null}
-      {request.identifiersHidden ? (
-        <Text style={styles.hidden}>Open to acknowledge and view details</Text>
-      ) : null}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.slate50 },
-  content: { padding: 16, paddingBottom: 40 },
   topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 20,
+    paddingLeft: 4,
   },
-  hello: { fontSize: 24, fontWeight: "800", color: colors.slate900 },
-  meta: { marginTop: 4, color: colors.slate500 },
+  hello: { fontSize: 30, fontWeight: "800", letterSpacing: -0.5, color: colors.slate900 },
   bell: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.slate200,
     alignItems: "center",
     justifyContent: "center",
   },
-  bellOn: { backgroundColor: colors.rose, borderColor: colors.rose },
+  bellOn: { backgroundColor: colors.rose },
   dot: {
     position: "absolute",
     top: -4,
@@ -357,88 +344,36 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: colors.rose,
     borderRadius: 16,
-    padding: 16,
-    marginBottom: 18,
+    padding: 18,
+    marginBottom: 16,
   },
-  waitingTitle: { color: colors.white, fontSize: 16, fontWeight: "800" },
-  waitingText: { marginTop: 2, color: colors.white, fontSize: 13 },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.slate200,
-    padding: 16,
-    marginBottom: 18,
-  },
-  cardTitle: { fontWeight: "700", color: colors.slate700, marginBottom: 10 },
-  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    borderRadius: 999,
-    backgroundColor: colors.slate100,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  chipOn: { backgroundColor: colors.rose },
-  chipText: { color: colors.slate600, fontWeight: "600", fontSize: 13 },
-  chipTextOn: { color: colors.white },
-  onCall: {
-    marginTop: 12,
-    alignSelf: "flex-start",
-    borderRadius: 999,
-    backgroundColor: colors.slate100,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  onCallActive: { backgroundColor: colors.rose },
-  onCallText: { color: colors.slate600, fontWeight: "700" },
-  onCallTextActive: { color: colors.white },
-  section: {
-    marginBottom: 10,
-    marginTop: 8,
-    fontSize: 12,
-    fontWeight: "800",
-    color: colors.slate500,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-  },
-  request: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.slate200,
-    padding: 14,
-    marginBottom: 10,
-  },
-  requestTop: {
+  waitingTitle: { color: colors.white, fontSize: 18, fontWeight: "800", marginBottom: 4 },
+  waitingText: { marginTop: 2, color: colors.white, fontSize: 15 },
+  segments: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 8,
+    backgroundColor: colors.slate100,
+    borderRadius: 12,
+    padding: 3,
+  },
+  segment: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 10,
     alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
   },
-  facility: { flex: 1, fontWeight: "700", color: colors.slate900, fontSize: 16 },
-  procedure: { marginTop: 4, color: colors.slate600 },
-  requestMeta: { marginTop: 8, flexDirection: "row", alignItems: "center", gap: 8 },
-  when: { color: colors.slate500, fontSize: 12 },
-  newBadge: {
-    color: colors.rose,
-    fontSize: 11,
-    fontWeight: "800",
-    textTransform: "uppercase",
+  segmentText: { fontSize: 14, fontWeight: "600", color: colors.slate600 },
+  onCall: {
+    marginTop: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 4,
   },
-  eta: { marginTop: 8, color: colors.purple700, fontWeight: "700", fontSize: 13 },
-  hidden: { marginTop: 8, color: colors.amber700, fontSize: 12, fontWeight: "600" },
-  metricsNote: { color: colors.slate500, fontSize: 12, lineHeight: 18, marginBottom: 10 },
-  metricsRow: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-  metric: { minWidth: 56 },
-  metricLabel: { color: colors.slate500, fontSize: 11 },
-  metricValue: { fontSize: 20, fontWeight: "800", color: colors.slate900 },
-  goAvailable: {
-    marginTop: 12,
-    alignSelf: "center",
-    backgroundColor: colors.rose,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  goAvailableText: { color: colors.white, fontWeight: "700" },
+  onCallText: { fontSize: 16, color: colors.slate800 },
+  metrics: { flexDirection: "row", justifyContent: "space-between" },
+  metric: { alignItems: "center" },
+  metricValue: { fontSize: 22, fontWeight: "700", color: colors.slate900 },
+  metricLabel: { marginTop: 2, fontSize: 12, color: colors.slate500 },
 });

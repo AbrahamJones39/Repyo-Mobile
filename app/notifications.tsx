@@ -1,11 +1,11 @@
-import { EmptyState, ErrorBanner, NotLoaded } from "@/components/ui";
+import { Card, EmptyState, ErrorBanner, layout, ListRow, NotLoaded } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatWhen } from "@/lib/format";
 import { colors } from "@/lib/theme";
 import type { NotificationItem } from "@/lib/types";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 export default function NotificationsScreen() {
   const router = useRouter();
@@ -48,8 +48,8 @@ export default function NotificationsScreen() {
 
   return (
     <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
+      style={layout.screen}
+      contentContainerStyle={layout.content}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -67,31 +67,25 @@ export default function NotificationsScreen() {
       ) : items.length === 0 ? (
         <EmptyState title="No notifications" subtitle="New assignments will show up here." />
       ) : (
-        items.map((item) => (
-          <Pressable key={item.id} style={styles.item} onPress={() => open(item)}>
-            <Text style={[styles.title, !item.read && styles.unread]}>{item.title}</Text>
-            <Text style={styles.body}>{item.body}</Text>
-            <Text style={styles.when}>{formatWhen(item.createdAt)}</Text>
-          </Pressable>
-        ))
+        <Card>
+          {items.map((item, index) => (
+            <ListRow
+              key={item.id}
+              first={index === 0}
+              strong={!item.read}
+              title={item.title}
+              subtitle={`${item.body}\n${formatWhen(item.createdAt)}`}
+              accessibilityLabel={`${item.read ? "" : "Unread. "}${item.title}. ${item.body}`}
+              onPress={() => open(item)}
+              right={item.read ? null : <View style={styles.unread} />}
+            />
+          ))}
+        </Card>
       )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.slate50 },
-  content: { padding: 16 },
-  item: {
-    backgroundColor: colors.white,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.slate200,
-    padding: 14,
-    marginBottom: 10,
-  },
-  title: { fontWeight: "600", color: colors.slate700 },
-  unread: { color: colors.slate900, fontWeight: "800" },
-  body: { marginTop: 4, color: colors.slate600 },
-  when: { marginTop: 8, color: colors.slate400, fontSize: 12 },
+  unread: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.rose },
 });

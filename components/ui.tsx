@@ -1,11 +1,15 @@
+import type React from "react";
+import { Ionicons } from "@expo/vector-icons";
 import {
   ActivityIndicator,
   Image,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type StyleProp,
+  type TextInputProps,
   type ViewStyle,
 } from "react-native";
 import {
@@ -15,6 +19,124 @@ import {
   urgencyColors,
   urgencyLabels,
 } from "@/lib/theme";
+
+export type IconName = React.ComponentProps<typeof Ionicons>["name"];
+
+/** Page background and padding shared by every screen. */
+export const layout = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.page },
+  content: { padding: 16, paddingBottom: 48 },
+});
+
+/** White group. Give it ListRows, or padded content of its own. */
+export function Card({
+  children,
+  padded,
+  style,
+}: {
+  children: React.ReactNode;
+  padded?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return <View style={[styles.card, padded && { padding: 16 }, style]}>{children}</View>;
+}
+
+export function SectionTitle({ title, note }: { title: string; note?: string }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      {note ? <Text style={styles.sectionNote}>{note}</Text> : null}
+    </View>
+  );
+}
+
+/** One line of a Card. Every row but the first draws a divider above itself. */
+export function ListRow({
+  title,
+  subtitle,
+  icon,
+  right,
+  first,
+  onPress,
+  strong = true,
+  accessibilityLabel,
+}: {
+  title: string;
+  subtitle?: string | null;
+  icon?: IconName;
+  right?: React.ReactNode;
+  first?: boolean;
+  onPress?: () => void;
+  strong?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const content = (
+    <>
+      {icon ? <Ionicons name={icon} size={20} color={colors.slate400} /> : null}
+      <View style={[styles.rowBody, !first && styles.rowDivider]}>
+        <View style={{ flex: 1 }}>
+          <Text style={strong ? styles.rowTitle : styles.rowPlain}>{title}</Text>
+          {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
+        </View>
+        {right}
+      </View>
+    </>
+  );
+
+  // A Pressable would hide a switch or button inside the row from VoiceOver.
+  if (!onPress) return <View style={styles.row}>{content}</View>;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.slate50 }]}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+/** Label on the left, value on the right. */
+export function InfoRow({ label, value, first }: { label: string; value: string; first?: boolean }) {
+  return (
+    <View style={styles.row}>
+      <View style={[styles.rowBody, !first && styles.rowDivider]}>
+        <Text style={styles.infoLabel}>{label}</Text>
+        <Text style={styles.infoValue}>{value}</Text>
+      </View>
+    </View>
+  );
+}
+
+export function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      style={[styles.chip, on && styles.chipOn]}
+    >
+      <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function TextField({ style, ...props }: TextInputProps) {
+  return <TextInput placeholderTextColor={colors.slate400} {...props} style={[styles.field, style]} />;
+}
+
+export function SuccessBanner({ message }: { message: string }) {
+  if (!message) return null;
+  return (
+    <View style={styles.success}>
+      <Ionicons name="checkmark-circle" size={18} color={colors.emerald700} />
+      <Text style={styles.successText}>{message}</Text>
+    </View>
+  );
+}
 
 const brandIconSize = { sm: 32, md: 40, lg: 52 } as const;
 const brandRadius = { sm: 8, md: 12, lg: 14 } as const;
@@ -107,6 +229,7 @@ export function PrimaryButton({
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
+      accessibilityRole="button"
       style={[
         styles.button,
         palette,
@@ -159,83 +282,75 @@ export function ErrorBanner({ message }: { message: string }) {
 }
 
 const styles = StyleSheet.create({
-  brandRow: {
+  card: { backgroundColor: colors.white, borderRadius: 16, overflow: "hidden" },
+  section: { marginTop: 28, marginBottom: 10, paddingHorizontal: 4 },
+  sectionTitle: { fontSize: 17, fontWeight: "700", color: colors.slate900 },
+  sectionNote: { marginTop: 3, fontSize: 13, lineHeight: 18, color: colors.slate500 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16 },
+  rowBody: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
+    minHeight: 52,
+    paddingVertical: 12,
+    paddingRight: 16,
   },
-  brandText: {
-    fontWeight: "800",
-    letterSpacing: -0.6,
-  },
-  badge: {
+  rowDivider: { borderTopWidth: 1, borderTopColor: colors.hairline },
+  rowTitle: { fontSize: 16, fontWeight: "600", color: colors.slate900 },
+  rowPlain: { fontSize: 16, color: colors.slate800 },
+  rowSubtitle: { marginTop: 3, fontSize: 14, lineHeight: 19, color: colors.slate500 },
+  infoLabel: { fontSize: 15, color: colors.slate500 },
+  infoValue: { flex: 1, fontSize: 15, color: colors.slate900, textAlign: "right" },
+  chip: {
     borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  button: {
-    minHeight: 44,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: colors.white,
     paddingHorizontal: 14,
+    paddingVertical: 9,
   },
-  primaryButton: {
-    backgroundColor: colors.rose,
-  },
-  outlineButton: {
+  chipOn: { backgroundColor: colors.slate900 },
+  chipText: { color: colors.slate600, fontWeight: "600", fontSize: 14 },
+  chipTextOn: { color: colors.white },
+  field: {
     backgroundColor: colors.white,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.slate200,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: colors.slate900,
   },
-  ghostButton: {
-    backgroundColor: "transparent",
-  },
-  primaryButtonText: {
-    color: colors.white,
-    fontWeight: "700",
-    fontSize: 15,
-  },
-  outlineButtonText: {
-    color: colors.slate700,
-    fontWeight: "700",
-    fontSize: 15,
-  },
-  ghostButtonText: {
-    color: colors.rose,
-    fontWeight: "700",
-    fontSize: 15,
-  },
-  empty: {
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: colors.slate200,
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 24,
+  success: {
+    flexDirection: "row",
     alignItems: "center",
-  },
-  emptyTitle: {
-    color: colors.slate700,
-    fontWeight: "600",
-  },
-  emptySubtitle: {
-    marginTop: 6,
-    color: colors.slate500,
-    textAlign: "center",
-  },
-  error: {
-    backgroundColor: colors.red50,
+    gap: 8,
+    backgroundColor: colors.emerald50,
     borderRadius: 12,
     padding: 12,
     marginBottom: 12,
   },
-  errorText: {
-    color: colors.red700,
-    fontSize: 14,
+  successText: { flex: 1, color: colors.emerald700, fontWeight: "600" },
+  brandRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  brandText: { fontWeight: "800", letterSpacing: -0.6 },
+  badge: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
+  badgeText: { fontSize: 12, fontWeight: "600" },
+  button: {
+    minHeight: 50,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 16,
   },
+  primaryButton: { backgroundColor: colors.rose },
+  outlineButton: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.slate200 },
+  ghostButton: { backgroundColor: "transparent" },
+  primaryButtonText: { color: colors.white, fontWeight: "700", fontSize: 16 },
+  outlineButtonText: { color: colors.slate800, fontWeight: "600", fontSize: 16 },
+  ghostButtonText: { color: colors.slate600, fontWeight: "600", fontSize: 16 },
+  empty: { backgroundColor: colors.white, borderRadius: 16, padding: 24, alignItems: "center" },
+  emptyTitle: { fontSize: 16, color: colors.slate800, fontWeight: "600", textAlign: "center" },
+  emptySubtitle: { marginTop: 6, color: colors.slate500, textAlign: "center", lineHeight: 20 },
+  error: { backgroundColor: colors.red50, borderRadius: 12, padding: 12, marginBottom: 12 },
+  errorText: { color: colors.red700, fontSize: 14 },
 });

@@ -1,4 +1,14 @@
-import { BrandMark, ErrorBanner, PrimaryButton } from "@/components/ui";
+import {
+  Card,
+  ErrorBanner,
+  InfoRow,
+  layout,
+  ListRow,
+  PrimaryButton,
+  SectionTitle,
+  SuccessBanner,
+  TextField,
+} from "@/components/ui";
 import { useAuth } from "@/context/auth";
 import {
   api,
@@ -11,16 +21,7 @@ import {
 import { colors, repStatusLabels } from "@/lib/theme";
 import type { AccountProfile } from "@/lib/types";
 import { useEffect, useState } from "react";
-import {
-  Alert,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Alert, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 
 export default function AccountScreen() {
   const { user, logout } = useAuth();
@@ -44,6 +45,24 @@ export default function AccountScreen() {
       setPhone(data.phone ?? "");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load profile");
+    }
+  }
+
+  async function saveProfile() {
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      await api("/api/profile", {
+        method: "PATCH",
+        body: JSON.stringify({ phone: phone.trim() || null }),
+      });
+      setMessage("Profile saved");
+      await apiProfile();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save profile");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -74,91 +93,82 @@ export default function AccountScreen() {
     );
   }
 
-  return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <BrandMark />
-      <Text style={styles.caption}>Device representative app</Text>
+  const rep = profile?.repProfile;
+  const name = profile?.name ?? user?.name ?? "";
+  const details = [
+    ["Company", profile?.company?.name],
+    ["Manager", profile?.manager?.name],
+    ["Group", profile?.homeOrgUnit?.name],
+    ["Credentials", rep?.credentialStatus && sentenceCase(rep.credentialStatus)],
+  ].filter((row): row is [string, string] => Boolean(row[1]));
+  const phoneChanged = profile != null && phone.trim() !== (profile.phone ?? "");
 
-      <View style={styles.card}>
-        <Text style={styles.name}>{profile?.name ?? user?.name}</Text>
-        <Text style={styles.meta}>{profile?.email ?? user?.email}</Text>
-        <Text style={styles.meta}>Role: Device rep</Text>
-        {profile?.company?.name ? <Text style={styles.meta}>{profile.company.name}</Text> : null}
-        {profile?.manager?.name ? (
-          <Text style={styles.meta}>Manager: {profile.manager.name}</Text>
-        ) : null}
-        {profile?.homeOrgUnit?.name ? (
-          <Text style={styles.meta}>
-            Org: {profile.homeOrgUnit.name}
-            {profile.homeOrgUnit.typeLabel ? ` · ${profile.homeOrgUnit.typeLabel}` : ""}
+  return (
+    <ScrollView
+      style={layout.screen}
+      contentContainerStyle={layout.content}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
+      <View style={styles.identity}>
+        <View style={styles.avatar}>
+          <Text style={styles.initials}>
+            {name
+              .split(" ")
+              .map((part) => part[0])
+              .slice(0, 2)
+              .join("")
+              .toUpperCase()}
           </Text>
-        ) : null}
-        {profile?.repProfile?.status ? (
-          <Text style={styles.meta}>
-            Status: {repStatusLabels[profile.repProfile.status] ?? profile.repProfile.status}
-            {profile.repProfile.onCallEnabled ? " · On call" : ""}
-          </Text>
-        ) : null}
-        {profile?.repProfile?.credentialStatus ? (
-          <Text style={styles.meta}>Credential: {profile.repProfile.credentialStatus}</Text>
-        ) : null}
-        {profile?.repProfile?.products?.length ? (
-          <Text style={styles.meta}>Products: {profile.repProfile.products.join(", ")}</Text>
-        ) : null}
+        </View>
+        <Text style={styles.name}>{name}</Text>
+        <Text style={styles.email}>{profile?.email ?? user?.email}</Text>
       </View>
 
       <ErrorBanner message={error} />
       {error && !profile ? (
         <PrimaryButton title="Try again" variant="outline" onPress={apiProfile} />
       ) : null}
-      {message ? (
-        <View style={styles.ok}>
-          <Text style={styles.okText}>{message}</Text>
-        </View>
+      <SuccessBanner message={message} />
+
+      {details.length > 0 ? (
+        <Card>
+          {details.map(([label, value], index) => (
+            <InfoRow key={label} label={label} value={value} first={index === 0} />
+          ))}
+        </Card>
       ) : null}
 
-      <Text style={styles.label}>Phone</Text>
-      <TextInput
-        value={phone}
-        onChangeText={setPhone}
-        keyboardType="phone-pad"
-        placeholder="Mobile number"
-        placeholderTextColor={colors.slate400}
-        style={styles.input}
-      />
-      <PrimaryButton
-        title="Save profile"
-        variant="outline"
-        loading={saving}
-        disabled={!profile}
-        onPress={async () => {
-          setSaving(true);
-          setError("");
-          setMessage("");
-          try {
-            await api("/api/profile", {
-              method: "PATCH",
-              body: JSON.stringify({ phone: phone.trim() || null }),
-            });
-            setMessage("Profile saved");
-            await apiProfile();
-          } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not save profile");
-          } finally {
-            setSaving(false);
-          }
-        }}
-      />
+      {profile ? (
+        <>
+          <SectionTitle title="Phone" note="Providers and your manager use this to reach you." />
+          <TextField
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+            placeholder="Mobile number"
+            accessibilityLabel="Phone"
+          />
+          {phoneChanged ? (
+            <PrimaryButton
+              title="Save phone"
+              loading={saving}
+              onPress={saveProfile}
+              style={{ marginTop: 10 }}
+            />
+          ) : null}
+        </>
+      ) : null}
 
       {__DEV__ ? (
         <>
-          <Text style={[styles.label, { marginTop: 20 }]}>API server</Text>
-          <TextInput
+          <SectionTitle title="API server" />
+          <TextField
             value={serverUrl}
             onChangeText={setServerUrl}
             autoCapitalize="none"
             autoCorrect={false}
-            style={styles.input}
+            style={{ marginBottom: 10 }}
           />
           <PrimaryButton
             title="Save server"
@@ -176,49 +186,42 @@ export default function AccountScreen() {
         </>
       ) : null}
 
-      <PrimaryButton title="Sign out" onPress={logout} style={{ marginTop: 20 }} />
-
-      <Pressable onPress={() => Linking.openURL(PRIVACY_POLICY_URL)} style={styles.link}>
-        <Text style={styles.linkText}>Privacy Policy</Text>
-      </Pressable>
-      <Pressable onPress={confirmDeleteAccount} style={styles.link}>
-        <Text style={[styles.linkText, { color: colors.rose }]}>Delete account</Text>
-      </Pressable>
+      <Card style={{ marginTop: 28 }}>
+        <ListRow
+          first
+          strong={false}
+          icon="shield-checkmark-outline"
+          title="Privacy Policy"
+          onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}
+        />
+        <ListRow strong={false} icon="log-out-outline" title="Sign out" onPress={logout} />
+        <ListRow
+          strong={false}
+          icon="trash-outline"
+          title="Delete account"
+          onPress={confirmDeleteAccount}
+        />
+      </Card>
     </ScrollView>
   );
 }
 
+function sentenceCase(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase().replace(/_/g, " ");
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.slate50 },
-  content: { padding: 16, paddingBottom: 40 },
-  caption: { marginTop: 8, marginBottom: 20, color: colors.slate500 },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.slate200,
-    padding: 16,
-    marginBottom: 20,
-  },
-  name: { fontSize: 20, fontWeight: "800", color: colors.slate900 },
-  meta: { marginTop: 4, color: colors.slate500 },
-  label: { fontWeight: "600", color: colors.slate700, marginBottom: 6 },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.slate200,
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 10,
-    color: colors.slate900,
-  },
-  ok: {
-    backgroundColor: colors.emerald50,
-    borderRadius: 12,
-    padding: 12,
+  identity: { alignItems: "center", paddingTop: 8, paddingBottom: 24 },
+  avatar: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: colors.slate900,
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: 12,
   },
-  okText: { color: colors.emerald700, fontWeight: "600" },
-  link: { marginTop: 16, alignSelf: "center" },
-  linkText: { color: colors.slate500, fontWeight: "600" },
+  initials: { color: colors.white, fontSize: 26, fontWeight: "700" },
+  name: { fontSize: 22, fontWeight: "800", color: colors.slate900 },
+  email: { marginTop: 4, fontSize: 15, color: colors.slate500 },
 });

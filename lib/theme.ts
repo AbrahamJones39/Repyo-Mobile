@@ -13,6 +13,8 @@ export const colors = {
   slate100: "#f1f5f9",
   slate50: "#f8fafc",
   white: "#ffffff",
+  page: "#f4f5f7",
+  hairline: "#e9ecf0",
   amber50: "#fffbeb",
   amber700: "#b45309",
   red50: "#fef2f2",
@@ -42,9 +44,9 @@ export const urgencyColors: Record<string, { bg: string; text: string }> = {
 };
 
 export const requestStatusLabels: Record<string, string> = {
-  REQUESTING: "Requesting",
+  REQUESTING: "Pending",
   ACCEPTED: "Accepted",
-  EN_ROUTE: "En Route",
+  EN_ROUTE: "En route",
   ARRIVED: "Arrived",
   COMPLETED: "Completed",
   CANCELLED: "Cancelled",
@@ -53,15 +55,22 @@ export const requestStatusLabels: Record<string, string> = {
 
 export const urgencyLabels: Record<string, string> = {
   ASAP: "ASAP",
-  SAME_DAY: "Same Day",
+  SAME_DAY: "Same day",
   SCHEDULED: "Scheduled",
 };
 
 export const repStatusLabels: Record<string, string> = {
   AVAILABLE: "Available",
   BUSY: "Busy",
-  OFF_DUTY: "Off Duty",
+  OFF_DUTY: "Off duty",
   VACATION: "Vacation",
+};
+
+export const repStatusTones: Record<string, { bg: string; text: string }> = {
+  AVAILABLE: { bg: "#047857", text: "#ffffff" },
+  BUSY: { bg: "#b45309", text: "#ffffff" },
+  OFF_DUTY: { bg: "#475569", text: "#ffffff" },
+  VACATION: { bg: "#4338ca", text: "#ffffff" },
 };
 
 export const procedureTypes = [
