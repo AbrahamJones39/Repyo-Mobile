@@ -6,8 +6,9 @@ import { colors, repStatusLabels } from "@/lib/theme";
 import type { NotificationItem, RequestData, TeamMetrics } from "@/lib/types";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Animated,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -88,6 +89,12 @@ export default function DashboardScreen() {
       ["ACCEPTED", "EN_ROUTE", "ARRIVED"].includes(r.status) ||
       (r.status === "REQUESTING" && r.assignedRep?.id === user?.id)
   );
+  const waiting = mine
+    .filter(
+      (r) =>
+        r.status === "REQUESTING" && !r.acknowledgedAt && new Date(r.scheduledAt) > new Date()
+    )
+    .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
   const adminQueue = requests.filter(
     (r) => r.status === "REQUESTING" && r.assignedRep?.id !== user?.id
   );
@@ -117,19 +124,33 @@ export default function DashboardScreen() {
             </Text>
           ) : null}
         </View>
-        <Pressable style={styles.bell} onPress={() => router.push("/notifications")}>
-          <Ionicons name="notifications-outline" size={22} color={colors.slate700} />
-          {unread > 0 ? (
-            <View style={styles.dot}>
-              <Text style={styles.dotText}>{unread > 9 ? "9+" : unread}</Text>
-            </View>
-          ) : null}
-        </Pressable>
+        <Bell unread={Math.max(unread, waiting.length)} onPress={() => router.push("/notifications")} />
       </View>
 
       {loaded ? (
         <>
           <ErrorBanner message={error} />
+
+          {waiting.length > 0 ? (
+            <Pressable
+              style={styles.waiting}
+              accessibilityRole="button"
+              onPress={() => router.push(`/request/${waiting[0].id}`)}
+            >
+              <Ionicons name="alert-circle" size={28} color={colors.white} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.waitingTitle}>
+                  {waiting.length === 1
+                    ? "New request waiting for you"
+                    : `${waiting.length} new requests waiting for you`}
+                </Text>
+                <Text style={styles.waitingText} numberOfLines={1}>
+                  {waiting[0].facilityName} · {formatWhen(waiting[0].scheduledAt)}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.white} />
+            </Pressable>
+          ) : null}
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Your status</Text>
@@ -212,6 +233,47 @@ export default function DashboardScreen() {
   );
 }
 
+/** Turns solid red and rocks when something new arrives. */
+function Bell({ unread, onPress }: { unread: number; onPress: () => void }) {
+  const swing = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (unread === 0) return;
+    const tilt = (toValue: number) =>
+      Animated.timing(swing, { toValue, duration: 90, useNativeDriver: true });
+    const animation = Animated.loop(
+      Animated.sequence([tilt(1), tilt(-1), tilt(1), tilt(-1), tilt(0)]),
+      { iterations: 2 }
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [unread, swing]);
+
+  const rotate = swing.interpolate({ inputRange: [-1, 1], outputRange: ["-18deg", "18deg"] });
+
+  return (
+    <Pressable
+      style={[styles.bell, unread > 0 && styles.bellOn]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+    >
+      <Animated.View style={{ transform: [{ rotate }] }}>
+        <Ionicons
+          name={unread > 0 ? "notifications" : "notifications-outline"}
+          size={26}
+          color={unread > 0 ? colors.white : colors.slate700}
+        />
+      </Animated.View>
+      {unread > 0 ? (
+        <View style={styles.dot}>
+          <Text style={styles.dotText}>{unread > 9 ? "9+" : unread}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
 function Section({ title, items }: { title: string; items: RequestData[] }) {
   return (
     <View style={{ marginBottom: 8 }}>
@@ -264,28 +326,42 @@ const styles = StyleSheet.create({
   hello: { fontSize: 24, fontWeight: "800", color: colors.slate900 },
   meta: { marginTop: 4, color: colors.slate500 },
   bell: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.slate200,
     alignItems: "center",
     justifyContent: "center",
   },
+  bellOn: { backgroundColor: colors.rose, borderColor: colors.rose },
   dot: {
     position: "absolute",
-    top: 4,
-    right: 4,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: colors.rose,
+    top: -4,
+    right: -4,
+    minWidth: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.white,
+    borderWidth: 2,
+    borderColor: colors.rose,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 3,
+    paddingHorizontal: 4,
   },
-  dotText: { color: colors.white, fontSize: 9, fontWeight: "800" },
+  dotText: { color: colors.rose, fontSize: 12, fontWeight: "800" },
+  waiting: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.rose,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 18,
+  },
+  waitingTitle: { color: colors.white, fontSize: 16, fontWeight: "800" },
+  waitingText: { marginTop: 2, color: colors.white, fontSize: 13 },
   card: {
     backgroundColor: colors.white,
     borderRadius: 16,
