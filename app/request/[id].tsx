@@ -183,7 +183,11 @@ export default function RequestDetailScreen() {
 
       <View style={styles.actions}>
         {needsOpen ? (
-          <PrimaryButton title="Open & acknowledge" onPress={load} loading={acting} />
+          <PrimaryButton
+            title="Open & acknowledge"
+            onPress={() => act({ action: "ACKNOWLEDGE" })}
+            loading={acting}
+          />
         ) : null}
         {canRespond ? (
           <>
