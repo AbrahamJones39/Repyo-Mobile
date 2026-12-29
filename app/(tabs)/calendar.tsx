@@ -1,4 +1,4 @@
-import { EmptyState, ErrorBanner, PrimaryButton, StatusBadge } from "@/components/ui";
+import { EmptyState, ErrorBanner, NotLoaded, PrimaryButton, StatusBadge } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatWhen, monthKey } from "@/lib/format";
 import { colors } from "@/lib/theme";
@@ -107,6 +107,15 @@ export default function CalendarScreen() {
     } finally {
       setSaving(false);
     }
+  }
+
+  // Saving hours sends what is shown, so never show the defaults as the rep's own.
+  if (!data) {
+    return (
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <NotLoaded failed={Boolean(error)} onRetry={load} />
+      </ScrollView>
+    );
   }
 
   return (

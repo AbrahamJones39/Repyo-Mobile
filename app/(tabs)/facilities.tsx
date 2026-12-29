@@ -1,4 +1,4 @@
-import { EmptyState, ErrorBanner, PrimaryButton } from "@/components/ui";
+import { EmptyState, ErrorBanner, NotLoaded, PrimaryButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { colors } from "@/lib/theme";
 import type { HealthcareSite } from "@/lib/types";
@@ -12,12 +12,14 @@ export default function FacilitiesScreen() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
     try {
       const data = await api<HealthcareSite[]>("/api/rep/site-coverage");
       setSites(Array.isArray(data) ? data : []);
+      setLoaded(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load facilities");
     }
@@ -59,6 +61,15 @@ export default function FacilitiesScreen() {
     } finally {
       setSaving(false);
     }
+  }
+
+  // Saving replaces the whole list, so never show an unloaded one as empty.
+  if (!loaded) {
+    return (
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <NotLoaded failed={Boolean(error)} onRetry={load} />
+      </ScrollView>
+    );
   }
 
   return (

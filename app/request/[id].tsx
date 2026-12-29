@@ -163,7 +163,7 @@ export default function RequestDetailScreen() {
             ) : null}
           </View>
         ) : null}
-        {request.assignedRep?.phone ? (
+        {request.assignedRep?.phone && !assignedToMe ? (
           <PrimaryButton
             title={`Call ${request.assignedRep.name}`}
             variant="outline"

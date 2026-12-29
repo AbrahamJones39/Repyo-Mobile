@@ -1,4 +1,4 @@
-import { EmptyState, ErrorBanner } from "@/components/ui";
+import { EmptyState, ErrorBanner, NotLoaded } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatWhen } from "@/lib/format";
 import { colors } from "@/lib/theme";
@@ -12,12 +12,14 @@ export default function NotificationsScreen() {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
     try {
       const data = await api<NotificationItem[]>("/api/notifications");
       setItems(Array.isArray(data) ? data : []);
+      setLoaded(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load notifications");
     }
@@ -59,8 +61,10 @@ export default function NotificationsScreen() {
         />
       }
     >
-      <ErrorBanner message={error} />
-      {items.length === 0 ? (
+      {loaded ? <ErrorBanner message={error} /> : null}
+      {!loaded ? (
+        <NotLoaded failed={Boolean(error)} onRetry={load} />
+      ) : items.length === 0 ? (
         <EmptyState title="No notifications" subtitle="New assignments will show up here." />
       ) : (
         items.map((item) => (

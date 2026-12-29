@@ -138,6 +138,17 @@ export function EmptyState({
   );
 }
 
+/** Stands in for a screen's content until its data has loaded, so blanks never look real. */
+export function NotLoaded({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+  if (!failed) return <ActivityIndicator color={colors.rose} style={{ marginTop: 32 }} />;
+  return (
+    <View style={{ gap: 12 }}>
+      <EmptyState title="Couldn't load this screen" subtitle="Check your connection and try again." />
+      <PrimaryButton title="Try again" onPress={onRetry} />
+    </View>
+  );
+}
+
 export function ErrorBanner({ message }: { message: string }) {
   if (!message) return null;
   return (

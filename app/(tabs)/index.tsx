@@ -1,4 +1,4 @@
-import { EmptyState, ErrorBanner, StatusBadge, UrgencyBadge } from "@/components/ui";
+import { EmptyState, ErrorBanner, NotLoaded, StatusBadge, UrgencyBadge } from "@/components/ui";
 import { useAuth } from "@/context/auth";
 import { api } from "@/lib/api";
 import { formatWhen } from "@/lib/format";
@@ -28,6 +28,7 @@ export default function DashboardScreen() {
   const [metrics, setMetrics] = useState<TeamMetrics | null>(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
@@ -43,6 +44,7 @@ export default function DashboardScreen() {
       if (profile?.onCallEnabled != null) setOnCall(profile.onCallEnabled);
       setUnread(notes.filter((n) => !n.read).length);
       setMetrics(teamMetrics);
+      setLoaded(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load dashboard");
     }
@@ -109,9 +111,11 @@ export default function DashboardScreen() {
       <View style={styles.topRow}>
         <View>
           <Text style={styles.hello}>Hi {user?.name?.split(" ")[0] ?? "there"}</Text>
-          <Text style={styles.meta}>
-            {mine.length} active · {urgent.length} urgent
-          </Text>
+          {loaded ? (
+            <Text style={styles.meta}>
+              {mine.length} active · {urgent.length} urgent
+            </Text>
+          ) : null}
         </View>
         <Pressable style={styles.bell} onPress={() => router.push("/notifications")}>
           <Ionicons name="notifications-outline" size={22} color={colors.slate700} />
@@ -123,81 +127,87 @@ export default function DashboardScreen() {
         </Pressable>
       </View>
 
-      <ErrorBanner message={error} />
+      {loaded ? (
+        <>
+          <ErrorBanner message={error} />
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Your status</Text>
-        <View style={styles.chipRow}>
-          {STATUSES.map((s) => (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Your status</Text>
+            <View style={styles.chipRow}>
+              {STATUSES.map((s) => (
+                <Pressable
+                  key={s}
+                  onPress={() => updateStatus(s)}
+                  style={[styles.chip, status === s && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, status === s && styles.chipTextOn]}>
+                    {repStatusLabels[s]}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
             <Pressable
-              key={s}
-              onPress={() => updateStatus(s)}
-              style={[styles.chip, status === s && styles.chipOn]}
+              onPress={toggleOnCall}
+              style={[styles.onCall, onCall && styles.onCallActive]}
             >
-              <Text style={[styles.chipText, status === s && styles.chipTextOn]}>
-                {repStatusLabels[s]}
+              <Text style={[styles.onCallText, onCall && styles.onCallTextActive]}>
+                {onCall ? "On call — active" : "Off call"}
               </Text>
             </Pressable>
-          ))}
-        </View>
-        <Pressable
-          onPress={toggleOnCall}
-          style={[styles.onCall, onCall && styles.onCallActive]}
-        >
-          <Text style={[styles.onCallText, onCall && styles.onCallTextActive]}>
-            {onCall ? "On call — active" : "Off call"}
-          </Text>
-        </Pressable>
-      </View>
-
-      {metrics && metrics.reportCount > 0 && metrics.totals ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>People you oversee</Text>
-          <Text style={styles.metricsNote}>
-            Operational metrics for your reporting line. Patient information is not included.
-          </Text>
-          <View style={styles.metricsRow}>
-            {[
-              ["Reps", metrics.reportCount],
-              ["Available", metrics.totals.available],
-              ["Active", metrics.totals.active],
-              ["Done", metrics.totals.completed],
-              ["Escalated", metrics.totals.escalated],
-            ].map(([label, value]) => (
-              <View key={String(label)} style={styles.metric}>
-                <Text style={styles.metricLabel}>{label}</Text>
-                <Text style={styles.metricValue}>{value}</Text>
-              </View>
-            ))}
           </View>
-          {metrics.reports?.length ? (
-            <Text style={styles.metricsNote}>{metrics.reports.join(", ")}</Text>
+
+          {metrics && metrics.reportCount > 0 && metrics.totals ? (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>People you oversee</Text>
+              <Text style={styles.metricsNote}>
+                Operational metrics for your reporting line. Patient information is not included.
+              </Text>
+              <View style={styles.metricsRow}>
+                {[
+                  ["Reps", metrics.reportCount],
+                  ["Available", metrics.totals.available],
+                  ["Active", metrics.totals.active],
+                  ["Done", metrics.totals.completed],
+                  ["Escalated", metrics.totals.escalated],
+                ].map(([label, value]) => (
+                  <View key={String(label)} style={styles.metric}>
+                    <Text style={styles.metricLabel}>{label}</Text>
+                    <Text style={styles.metricValue}>{value}</Text>
+                  </View>
+                ))}
+              </View>
+              {metrics.reports?.length ? (
+                <Text style={styles.metricsNote}>{metrics.reports.join(", ")}</Text>
+              ) : null}
+            </View>
           ) : null}
-        </View>
-      ) : null}
 
-      {urgent.length > 0 ? (
-        <Section title="ASAP" items={urgent} />
-      ) : null}
+          {urgent.length > 0 ? (
+            <Section title="ASAP" items={urgent} />
+          ) : null}
 
-      {adminQueue.length > 0 ? (
-        <Section title="Admin queue (forwarded)" items={adminQueue} />
-      ) : null}
+          {adminQueue.length > 0 ? (
+            <Section title="Admin queue (forwarded)" items={adminQueue} />
+          ) : null}
 
-      <Text style={styles.section}>Your assignments</Text>
-      {mine.length === 0 ? (
-        <EmptyState
-          title="No pending requests"
-          subtitle="Go available so new cases can route to you."
-        />
+          <Text style={styles.section}>Your assignments</Text>
+          {mine.length === 0 ? (
+            <EmptyState
+              title="No pending requests"
+              subtitle="Go available so new cases can route to you."
+            />
+          ) : (
+            mine.map((request) => <RequestRow key={request.id} request={request} />)
+          )}
+          {mine.length === 0 && status !== "AVAILABLE" ? (
+            <Pressable onPress={() => updateStatus("AVAILABLE")} style={styles.goAvailable}>
+              <Text style={styles.goAvailableText}>Go available</Text>
+            </Pressable>
+          ) : null}
+        </>
       ) : (
-        mine.map((request) => <RequestRow key={request.id} request={request} />)
+        <NotLoaded failed={Boolean(error)} onRetry={load} />
       )}
-      {mine.length === 0 && status !== "AVAILABLE" ? (
-        <Pressable onPress={() => updateStatus("AVAILABLE")} style={styles.goAvailable}>
-          <Text style={styles.goAvailableText}>Go available</Text>
-        </Pressable>
-      ) : null}
     </ScrollView>
   );
 }

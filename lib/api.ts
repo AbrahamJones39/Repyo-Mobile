@@ -9,6 +9,8 @@ const PRODUCTION_URL = "https://gorepyo.com";
 export const PRIVACY_POLICY_URL = `${PRODUCTION_URL}/legal/privacy-policy`;
 export const SUPPORT_EMAIL = "info@gorepyo.com";
 
+const UNREACHABLE = "Can't reach GoRepYo. Check your connection and try again.";
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -186,8 +188,8 @@ function request(
         json: async () => JSON.parse(xhr.responseText || "null"),
       });
     };
-    xhr.onerror = () => reject(new Error(`Could not reach ${url}`));
-    xhr.ontimeout = () => reject(new Error(`Timed out reaching ${url}`));
+    xhr.onerror = () => reject(new Error(UNREACHABLE));
+    xhr.ontimeout = () => reject(new Error(UNREACHABLE));
     try {
       xhr.open((init.method ?? "GET").toUpperCase(), url);
       xhr.timeout = 20000;
@@ -201,7 +203,7 @@ function request(
       }
       xhr.send(typeof init.body === "string" ? init.body : null);
     } catch (err) {
-      reject(err instanceof Error ? err : new Error(`Could not reach ${url}`));
+      reject(err instanceof Error ? err : new Error(UNREACHABLE));
     }
   });
 }

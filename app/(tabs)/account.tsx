@@ -37,6 +37,7 @@ export default function AccountScreen() {
   }, []);
 
   async function apiProfile() {
+    setError("");
     try {
       const data = await api<AccountProfile>("/api/profile");
       setProfile(data);
@@ -107,6 +108,9 @@ export default function AccountScreen() {
       </View>
 
       <ErrorBanner message={error} />
+      {error && !profile ? (
+        <PrimaryButton title="Try again" variant="outline" onPress={apiProfile} />
+      ) : null}
       {message ? (
         <View style={styles.ok}>
           <Text style={styles.okText}>{message}</Text>
@@ -126,6 +130,7 @@ export default function AccountScreen() {
         title="Save profile"
         variant="outline"
         loading={saving}
+        disabled={!profile}
         onPress={async () => {
           setSaving(true);
           setError("");

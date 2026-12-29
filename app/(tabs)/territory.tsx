@@ -1,4 +1,4 @@
-import { EmptyState, ErrorBanner, PrimaryButton } from "@/components/ui";
+import { EmptyState, ErrorBanner, NotLoaded, PrimaryButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { colors, procedureTypes } from "@/lib/theme";
 import type { HealthcareSite, RepProfile } from "@/lib/types";
@@ -27,6 +27,7 @@ export default function TerritoryScreen() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
@@ -46,6 +47,7 @@ export default function TerritoryScreen() {
           zipCode: t.zipCode ?? "",
         })) ?? [];
       setTerritories(rows.length ? rows : [{ state: "", county: "", zipCode: "" }]);
+      setLoaded(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load territory");
     }
@@ -102,6 +104,15 @@ export default function TerritoryScreen() {
     } finally {
       setSaving(false);
     }
+  }
+
+  // Saving replaces everything here, so never show unloaded data as blank.
+  if (!loaded) {
+    return (
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <NotLoaded failed={Boolean(error)} onRetry={load} />
+      </ScrollView>
+    );
   }
 
   return (

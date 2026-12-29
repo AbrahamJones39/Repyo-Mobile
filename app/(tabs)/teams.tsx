@@ -1,4 +1,4 @@
-import { EmptyState, ErrorBanner } from "@/components/ui";
+import { EmptyState, ErrorBanner, NotLoaded } from "@/components/ui";
 import { useAuth } from "@/context/auth";
 import { api } from "@/lib/api";
 import { formatWhen, monthKey } from "@/lib/format";
@@ -30,6 +30,7 @@ export default function TeamsScreen() {
   const [shared, setShared] = useState<SharedAssignment[]>([]);
   const [mine, setMine] = useState<MyAssignment[]>([]);
   const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
@@ -42,6 +43,7 @@ export default function TeamsScreen() {
       if (!tid) {
         setShared([]);
         setMine([]);
+        setLoaded(true);
         return;
       }
       const coverage = await api<{
@@ -54,6 +56,7 @@ export default function TeamsScreen() {
       setShared(team?.sharedAssignments ?? []);
       const me = team?.members.find((m) => m.id === user?.id);
       setMine(me?.assignments ?? []);
+      setLoaded(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load teams");
     }
@@ -64,6 +67,14 @@ export default function TeamsScreen() {
   }, [load]);
 
   const selected = teams.find((t) => t.id === selectedId);
+
+  if (!loaded) {
+    return (
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <NotLoaded failed={Boolean(error)} onRetry={load} />
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
